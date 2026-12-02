@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.courseregistration.waitlist.application.EnrollResult.Enrolled;
 import com.courseregistration.waitlist.application.EnrollResult.Ineligible;
 import com.courseregistration.waitlist.application.EnrollResult.UnknownLearner;
+import com.courseregistration.waitlist.application.EnrollResult.Waitlisted;
 import com.courseregistration.waitlist.domain.CourseCode;
 import com.courseregistration.waitlist.domain.Learner;
 import com.courseregistration.waitlist.domain.LearnerId;
@@ -100,6 +101,46 @@ class DefaultEnrollmentServiceTest {
 
             assertThat(service.enroll(FIRST)).isEqualTo(new Enrolled());
             assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of()));
+        }
+    }
+
+    @Nested
+    class EnrollWhenFull {
+
+        @Test
+        void joinsEmptyWaitlistAtFirstPosition() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of()));
+
+            assertThat(service.enroll(SECOND)).isEqualTo(new Waitlisted(1));
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(SECOND)));
+        }
+
+        @Test
+        void joinsEndOfWaitlistInRequestOrder() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of(SECOND)));
+
+            assertThat(service.enroll(FOURTH)).isEqualTo(new Waitlisted(2));
+            assertThat(service.enroll(THIRD)).isEqualTo(new Waitlisted(3));
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(SECOND, FOURTH, THIRD)));
+        }
+
+        @Test
+        void waitlistsTheRequestAfterTheLastSeat() {
+            EnrollmentService service = serviceWith(state(2, List.of(FIRST), List.of()));
+
+            assertThat(service.enroll(SECOND)).isEqualTo(new Enrolled());
+            assertThat(service.enroll(THIRD)).isEqualTo(new Waitlisted(1));
+            assertThat(service.status()).isEqualTo(state(2, List.of(FIRST, SECOND), List.of(THIRD)));
+        }
+
+        @Test
+        void doesNotWaitlistIneligibleLearnerBehindOthers() {
+            OfferingState before = state(1, List.of(FIRST), List.of(SECOND));
+            EnrollmentService service = serviceWith(before);
+            makeIneligible(THIRD);
+
+            assertThat(service.enroll(THIRD)).isEqualTo(new Ineligible());
+            assertThat(service.status()).isEqualTo(before);
         }
     }
 

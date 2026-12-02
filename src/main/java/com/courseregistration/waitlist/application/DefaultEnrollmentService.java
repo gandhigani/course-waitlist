@@ -42,12 +42,22 @@ public final class DefaultEnrollmentService implements EnrollmentService {
         if (!prerequisite.isSatisfiedBy(learner.get())) {
             return new EnrollResult.Ineligible();
         }
-        store.save(store.load().enroll(id));
-        return new EnrollResult.Enrolled();
+        return takeSeatOrWait(id, store.load());
     }
 
     @Override
     public OfferingState status() {
         return store.load();
+    }
+
+    private EnrollResult takeSeatOrWait(LearnerId id, OfferingState state) {
+        if (state.hasOpenSeat()) {
+            store.save(state.enroll(id));
+            return new EnrollResult.Enrolled();
+        }
+        OfferingState next = state.joinWaitlist(id);
+        EnrollResult result = new EnrollResult.Waitlisted(next.waitlist().size());
+        store.save(next);
+        return result;
     }
 }
