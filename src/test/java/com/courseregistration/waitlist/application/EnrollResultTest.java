@@ -3,6 +3,7 @@ package com.courseregistration.waitlist.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import com.courseregistration.waitlist.application.EnrollResult.AlreadyWaitlisted;
 import com.courseregistration.waitlist.application.EnrollResult.Waitlisted;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,22 @@ class EnrollResultTest {
         @ValueSource(ints = {0, -1})
         void rejectsPositionBelowOne(int position) {
             assertThatIllegalArgumentException().isThrownBy(() -> new Waitlisted(position))
+                    .withMessageContaining(Integer.toString(position));
+        }
+    }
+
+    @Nested
+    class AlreadyWaitlistedPosition {
+
+        @Test
+        void acceptsFirstPosition() {
+            assertThat(new AlreadyWaitlisted(1).position()).isEqualTo(1);
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {0, -1})
+        void rejectsPositionBelowOne(int position) {
+            assertThatIllegalArgumentException().isThrownBy(() -> new AlreadyWaitlisted(position))
                     .withMessageContaining(Integer.toString(position));
         }
     }

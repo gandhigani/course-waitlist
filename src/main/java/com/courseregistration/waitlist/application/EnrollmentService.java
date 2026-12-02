@@ -12,11 +12,13 @@ import com.courseregistration.waitlist.domain.OfferingState;
 public interface EnrollmentService {
 
     /**
-     * Requests a seat for a learner who neither holds one nor waits for one.
+     * Requests a seat for a learner. Repeating a request changes nothing.
      *
      * <p>Outcomes, the first that applies:
      * <ul>
      *   <li>{@link EnrollResult.UnknownLearner}: the learner is not in the directory; state unchanged;</li>
+     *   <li>{@link EnrollResult.AlreadyEnrolled}: the learner holds a seat, eligible or not; state unchanged;</li>
+     *   <li>{@link EnrollResult.AlreadyWaitlisted}: the learner is waiting, eligible or not; state unchanged;</li>
      *   <li>{@link EnrollResult.Ineligible}: the learner does not meet the prerequisite; state unchanged;</li>
      *   <li>{@link EnrollResult.Enrolled}: the learner takes an open seat, last among the enrolled;</li>
      *   <li>{@link EnrollResult.Waitlisted}: no seat is open; the learner joins the end of the waitlist.</li>

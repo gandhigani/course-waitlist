@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.courseregistration.waitlist.application.EnrollResult.AlreadyEnrolled;
+import com.courseregistration.waitlist.application.EnrollResult.AlreadyWaitlisted;
 import com.courseregistration.waitlist.application.EnrollResult.Enrolled;
 import com.courseregistration.waitlist.application.EnrollResult.Ineligible;
 import com.courseregistration.waitlist.application.EnrollResult.UnknownLearner;
@@ -198,6 +200,74 @@ class DefaultEnrollmentServiceTest {
 
             assertThat(service.enroll(FIRST)).isEqualTo(new Enrolled());
             assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of()));
+        }
+    }
+
+    @Nested
+    class EnrollAgainWhileEnrolled {
+
+        @Test
+        void changesNothingWithSeatsOpen() {
+            EnrollmentService service = serviceWith(state(2, List.of(), List.of()));
+            service.enroll(FIRST);
+
+            assertThat(service.enroll(FIRST)).isEqualTo(new AlreadyEnrolled());
+            assertThat(service.status()).isEqualTo(state(2, List.of(FIRST), List.of()));
+        }
+
+        @Test
+        void changesNothingWhenFull() {
+            OfferingState before = state(1, List.of(FIRST), List.of(SECOND));
+            EnrollmentService service = serviceWith(before);
+
+            assertThat(service.enroll(FIRST)).isEqualTo(new AlreadyEnrolled());
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void keepsSeatWhenNoLongerEligible() {
+            OfferingState before = state(2, List.of(FIRST), List.of());
+            EnrollmentService service = serviceWith(before);
+            makeIneligible(FIRST);
+
+            assertThat(service.enroll(FIRST)).isEqualTo(new AlreadyEnrolled());
+            assertThat(service.status()).isEqualTo(before);
+        }
+    }
+
+    @Nested
+    class EnrollAgainWhileWaiting {
+
+        private final OfferingState before = state(1, List.of(FIRST), List.of(SECOND, THIRD));
+        private final EnrollmentService service = serviceWith(before);
+
+        @Test
+        void keepsFirstPosition() {
+            assertThat(service.enroll(SECOND)).isEqualTo(new AlreadyWaitlisted(1));
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void keepsLaterPosition() {
+            assertThat(service.enroll(THIRD)).isEqualTo(new AlreadyWaitlisted(2));
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void keepsPositionOnEveryRepeat() {
+            service.enroll(FOURTH);
+            service.enroll(FOURTH);
+
+            assertThat(service.enroll(FOURTH)).isEqualTo(new AlreadyWaitlisted(3));
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(SECOND, THIRD, FOURTH)));
+        }
+
+        @Test
+        void keepsPositionWhenNoLongerEligible() {
+            makeIneligible(SECOND);
+
+            assertThat(service.enroll(SECOND)).isEqualTo(new AlreadyWaitlisted(1));
+            assertThat(service.status()).isEqualTo(before);
         }
     }
 

@@ -24,9 +24,28 @@ public sealed interface EnrollResult {
          * @throws IllegalArgumentException if {@code position} is below 1
          */
         public Waitlisted {
-            if (position < 1) {
-                throw new IllegalArgumentException("Waitlist position must be at least 1: " + position);
-            }
+            requireValidPosition(position);
+        }
+    }
+
+    /** The learner already holds a seat; nothing changed. */
+    record AlreadyEnrolled() implements EnrollResult {
+    }
+
+    /**
+     * The learner is already waiting and keeps their place, even if no longer eligible; nothing changed.
+     *
+     * @param position the learner's place in the queue, 1 being next for a seat
+     */
+    record AlreadyWaitlisted(int position) implements EnrollResult {
+
+        /**
+         * Creates an outcome.
+         *
+         * @throws IllegalArgumentException if {@code position} is below 1
+         */
+        public AlreadyWaitlisted {
+            requireValidPosition(position);
         }
     }
 
@@ -36,5 +55,11 @@ public sealed interface EnrollResult {
 
     /** The learner is not in the directory; nothing changed. */
     record UnknownLearner() implements EnrollResult {
+    }
+
+    private static void requireValidPosition(int position) {
+        if (position < 1) {
+            throw new IllegalArgumentException("Waitlist position must be at least 1: " + position);
+        }
     }
 }

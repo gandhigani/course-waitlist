@@ -5,6 +5,7 @@ import com.courseregistration.waitlist.domain.LearnerId;
 import com.courseregistration.waitlist.domain.OfferingState;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Applies the enrollment rules to the state held in an {@link OfferingStore}.
@@ -39,15 +40,26 @@ public final class DefaultEnrollmentService implements EnrollmentService {
         if (learner.isEmpty()) {
             return new EnrollResult.UnknownLearner();
         }
-        if (!prerequisite.isSatisfiedBy(learner.get())) {
-            return new EnrollResult.Ineligible();
-        }
-        return takeSeatOrWait(id, store.load());
+        return enrollKnown(learner.get(), store.load());
     }
 
     @Override
     public OfferingState status() {
         return store.load();
+    }
+
+    private EnrollResult enrollKnown(Learner learner, OfferingState state) {
+        if (state.isEnrolled(learner.id())) {
+            return new EnrollResult.AlreadyEnrolled();
+        }
+        OptionalInt position = state.waitlistPosition(learner.id());
+        if (position.isPresent()) {
+            return new EnrollResult.AlreadyWaitlisted(position.getAsInt());
+        }
+        if (!prerequisite.isSatisfiedBy(learner)) {
+            return new EnrollResult.Ineligible();
+        }
+        return takeSeatOrWait(learner.id(), state);
     }
 
     private EnrollResult takeSeatOrWait(LearnerId id, OfferingState state) {
