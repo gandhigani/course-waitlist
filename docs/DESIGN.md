@@ -1,6 +1,6 @@
 # Design: Course Waitlist
 
-Status: **locked**; changes need user approval. No feature code exists yet.
+Status: **locked**; changes need user approval.
 
 ## 1. Scope
 
@@ -48,7 +48,7 @@ cli ──▶ EnrollmentService (application)
 | Type | Content and rules |
 |---|---|
 | `LearnerId` | `L` followed by exactly five digits. Case-sensitive: `l10001` is malformed, never treated as `L10001` |
-| `CourseCode` | Case-sensitive; letters, digits, `-`, `_`; 1 to 32 characters |
+| `CourseCode` | Case-sensitive; ASCII letters and digits, `-`, `_`; 1 to 32 characters |
 | `Learner` | `LearnerId`, immutable set of completed `CourseCode`s; no name |
 | `OfferingState` | `capacity`, ordered `enrolled`, ordered `waitlist`. Immutable; the constructor enforces I1 to I3 and I6. Changes return a new state. Releasing a seat and promoting is a single operation that takes an eligibility predicate, so no intermediate state breaks I6. |
 | `SeatRelease` | Result of that operation: next `OfferingState`, `Optional<LearnerId> promoted`, ordered `removed` |
@@ -169,7 +169,7 @@ prints `.githooks`); user approval.
 ### Step 1: domain values
 | Commit | Micro-feature | Tests |
 |---|---|---|
-| 1.1 | Value types `LearnerId`, `CourseCode`, `Learner`; set `surefire.failIfNoTests` to `true` | `LearnerId`: `L00000`, `L99999`, null, blank, name, digits only, lowercase `l`, four and six digits, non-ASCII digits, surrounding and inner space. `CourseCode`: valid, null, blank, inner space, illegal character, 32 and 33 characters, case-sensitive equality. Learner: empty courses, null elements, defensive copy, unmodifiable |
+| 1.1 | Value types `LearnerId`, `CourseCode`, `Learner`; set `surefire.failIfNoTests` to `true` | `LearnerId`: `L00000`, `L99999`, null, blank, name, digits only, lowercase `l`, four and six digits, non-ASCII digits, surrounding and inner space. `CourseCode`: valid, null, blank, inner space, illegal character, non-ASCII letter and digit, 32 and 33 characters, case-sensitive equality. Learner: empty courses, null elements, defensive copy, unmodifiable |
 
 **Exit check:** loosen one validation; a test must fail.
 

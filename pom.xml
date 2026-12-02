@@ -18,8 +18,7 @@
     <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
     <main.class>com.courseregistration.waitlist.cli.Main</main.class>
 
-    <!-- false only while there is no code; the first code commit sets it to true (docs/DESIGN.md, step 1). -->
-    <surefire.failIfNoTests>false</surefire.failIfNoTests>
+    <surefire.failIfNoTests>true</surefire.failIfNoTests>
     <coverage.minimum>1.00</coverage.minimum>
 
     <junit.version>6.1.3</junit.version>
