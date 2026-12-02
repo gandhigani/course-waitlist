@@ -33,3 +33,11 @@
 - Decision: Accepted
 - Files touched: `docs/DESIGN.md`; step 3 port, adapter and test sources in `application` and `infrastructure`; step 8 session loop and `Main` wiring (per commits `94086e3`, `6c2b991`, `38f3904`)
 - Verification: `./mvnw -B clean verify` on step 3: passed, 138 tests (20 new), no warnings, coverage met. `jdeps -verbose:package target/classes`: `application` depends only on `domain` and the JDK. Grep for `waitlist.infrastructure`/`waitlist.cli` in `application` and `domain`: no matches. 16 of 16 deliberate breakages caught in a scratch copy. Pre-commit gate passed for all three commits; step 8 reported no separate test count.
+
+### Session 20261202-133318 — Implement design step 4: enrollment and waitlist
+
+- Prompt(s): "read design.md and complete step 4 and commit as test gate passes"
+- AI response (summary): Implemented design step 4 as four micro-feature commits, each test-first and gated: enroll while seats remain (4.1), reject a missing prerequisite (4.2), waitlist eligible learners when full (4.3), and report duplicate requests as `AlreadyEnrolled` / `AlreadyWaitlisted(position)` (4.4). Stopped at the end of step 4 without starting step 5. No lock yet, since the design schedules it for 7.1. Added position validation (≥1) beyond the design text.
+- Decision:  Accepted
+- Files touched: Step 4 code, tests and commits `3908c95`, `2562bb5`, `9978519`, `39b9def` (`DefaultEnrollmentService`, `DefaultEnrollmentServiceTest`, and the enrollment service interface; exact list not re-verified). `docs/DESIGN.md` and `README.md` unchanged. Working tree at session start: `docs/AI_USAGE.md` modified, `docs/ai-sessions/20261202-133318.md` untracked.
+- Verification: `./mvnw -B clean verify` on the last commit: BUILD SUCCESS, 169 tests, 0 failures or skips, no warnings, coverage thresholds met, no exclusions. Each rule disabled in turn, `./mvnw -B test -Dtest=DefaultEnrollmentServiceTest`: 3, 4, 4, 4 and 2 of 25 tests failed, then restored. Red-first was seen for each commit, except guard tests that passed from the start.
