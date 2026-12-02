@@ -32,7 +32,11 @@ public sealed interface DropResult {
         }
     }
 
-    /** The learner holds no seat, for example because they already dropped it; nothing changed. */
+    /** The learner was waiting and left the queue; no seat changed. */
+    record LeftWaitlist() implements DropResult {
+    }
+
+    /** The learner is neither enrolled nor waiting, for example because they already dropped; nothing changed. */
     record NotEnrolled() implements DropResult {
     }
 

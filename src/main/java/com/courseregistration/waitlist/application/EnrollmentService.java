@@ -31,17 +31,21 @@ public interface EnrollmentService {
     EnrollResult enroll(LearnerId id);
 
     /**
-     * Gives up a learner's seat and offers it to the waiters, earliest first.
+     * Gives up a learner's seat or their place in the queue. A seat given up is offered to the waiters, earliest first.
      *
-     * <p>Each waiter's eligibility is judged on their record at that moment; a waiter without a record is ineligible.
-     * Ineligible waiters are removed from the waitlist until one is eligible and takes the seat, last among the
-     * enrolled. Waiters behind that one are not checked and keep their order. The seat stays open only if nobody is
-     * left waiting. The dropping learner may be ineligible, and may enroll again as a new request.
+     * <p>When a seat is given up, each waiter's eligibility is judged on their record at that moment; a waiter without
+     * a record is ineligible. Ineligible waiters are removed from the waitlist until one is eligible and takes the
+     * seat, last among the enrolled. Waiters behind that one are not checked and keep their order. The seat stays open
+     * only if nobody is left waiting.
+     *
+     * <p>The dropping learner may be ineligible, and may enroll again as a new request.
      *
      * <p>Outcomes, the first that applies:
      * <ul>
      *   <li>{@link DropResult.UnknownLearner}: the learner is not in the directory; state unchanged;</li>
-     *   <li>{@link DropResult.NotEnrolled}: the learner holds no seat; state unchanged;</li>
+     *   <li>{@link DropResult.LeftWaitlist}: the learner was waiting, eligible or not, and left the queue; no seat
+     *       changes and the remaining waiters keep their order;</li>
+     *   <li>{@link DropResult.NotEnrolled}: the learner is neither enrolled nor waiting; state unchanged;</li>
      *   <li>{@link DropResult.Dropped}: the seat was released and offered to the waiters.</li>
      * </ul>
      *

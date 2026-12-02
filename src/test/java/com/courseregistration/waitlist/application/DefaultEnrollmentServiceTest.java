@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.courseregistration.waitlist.application.DropResult.Dropped;
+import com.courseregistration.waitlist.application.DropResult.LeftWaitlist;
 import com.courseregistration.waitlist.application.DropResult.NotEnrolled;
 import com.courseregistration.waitlist.application.EnrollResult.AlreadyEnrolled;
 import com.courseregistration.waitlist.application.EnrollResult.AlreadyWaitlisted;
@@ -543,6 +544,80 @@ class DefaultEnrollmentServiceTest {
 
             assertThat(service.drop(FIRST)).isEqualTo(new NotEnrolled());
             assertThat(service.status()).isEqualTo(state(1, List.of(SECOND), List.of(THIRD)));
+        }
+    }
+
+    @Nested
+    class DropWhileWaiting {
+
+        private final EnrollmentService service =
+                serviceWith(state(1, List.of(FIRST), List.of(SECOND, THIRD, FOURTH)));
+
+        @Test
+        void removesHead() {
+            assertThat(service.drop(SECOND)).isEqualTo(new LeftWaitlist());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(THIRD, FOURTH)));
+        }
+
+        @Test
+        void removesMiddle() {
+            assertThat(service.drop(THIRD)).isEqualTo(new LeftWaitlist());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(SECOND, FOURTH)));
+        }
+
+        @Test
+        void removesTail() {
+            assertThat(service.drop(FOURTH)).isEqualTo(new LeftWaitlist());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(SECOND, THIRD)));
+        }
+
+        @Test
+        void removesTheOnlyWaiter() {
+            EnrollmentService withOneWaiter = serviceWith(state(1, List.of(FIRST), List.of(SECOND)));
+
+            assertThat(withOneWaiter.drop(SECOND)).isEqualTo(new LeftWaitlist());
+            assertThat(withOneWaiter.status()).isEqualTo(state(1, List.of(FIRST), List.of()));
+        }
+
+        @Test
+        void isRejectedOnRepeat() {
+            service.drop(THIRD);
+
+            assertThat(service.drop(THIRD)).isEqualTo(new NotEnrolled());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(SECOND, FOURTH)));
+        }
+
+        @Test
+        void isAllowedWhenNoLongerEligible() {
+            makeIneligible(SECOND);
+
+            assertThat(service.drop(SECOND)).isEqualTo(new LeftWaitlist());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(THIRD, FOURTH)));
+        }
+
+        @Test
+        void keepsOtherIneligibleWaiters() {
+            makeIneligible(SECOND);
+
+            assertThat(service.drop(THIRD)).isEqualTo(new LeftWaitlist());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(SECOND, FOURTH)));
+        }
+
+        @Test
+        void letsTheLearnerRejoinOnlyAtTheEnd() {
+            service.drop(SECOND);
+
+            assertThat(service.enroll(SECOND)).isEqualTo(new Waitlisted(3));
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of(THIRD, FOURTH, SECOND)));
+        }
+
+        @Test
+        void isRejectedAsUnknownWithoutRecord() {
+            OfferingState before = state(1, List.of(FIRST), List.of(UNKNOWN, SECOND));
+            EnrollmentService withUnknownWaiter = serviceWith(before);
+
+            assertThat(withUnknownWaiter.drop(UNKNOWN)).isEqualTo(new DropResult.UnknownLearner());
+            assertThat(withUnknownWaiter.status()).isEqualTo(before);
         }
     }
 

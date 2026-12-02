@@ -84,6 +84,10 @@ public final class DefaultEnrollmentService implements EnrollmentService {
     }
 
     private DropResult dropKnown(LearnerId id, OfferingState state) {
+        if (state.waitlistPosition(id).isPresent()) {
+            store.save(state.leaveWaitlist(id));
+            return new DropResult.LeftWaitlist();
+        }
         if (!state.isEnrolled(id)) {
             return new DropResult.NotEnrolled();
         }
