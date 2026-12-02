@@ -62,6 +62,10 @@ cli ──▶ EnrollmentService (application)
 | `PrerequisiteRule` | `boolean isSatisfiedBy(Learner)` |
 | `OfferingStore` | `OfferingState load()`, `void save(OfferingState)` |
 
+`LearnerDirectory` is read-only for the service. Records are created and replaced through `save(Learner)`, which exists
+only on `InMemoryLearnerDirectory`; `Main` passes it to the CLI as a `Consumer<Learner>`, so the CLI does not name the
+adapter.
+
 The results are sealed. `promoted` is an `Optional<LearnerId>`, because one drop opens one seat. `removed` lists the
 waiters removed as ineligible (P3), in queue order.
 
@@ -126,7 +130,8 @@ drop(id):
   including `status()`. One offering means there is no contention worth finer locking.
 - FIFO order among concurrent callers is the order in which they obtain the lock. The lock is non-fair by default, so
   "earliest" means first accepted, not first arrived.
-- `InMemoryOfferingStore` holds one immutable state. `InMemoryLearnerDirectory` uses `ConcurrentHashMap` because
+- `InMemoryOfferingStore` holds one immutable state and has no locking of its own: every call to it, reads included, is
+  made under the service lock. `InMemoryLearnerDirectory` uses `ConcurrentHashMap` because
   records are updated outside the service lock.
 - A service instance must be the only writer to its store. Several processes sharing one store would need transactions.
 
@@ -184,7 +189,7 @@ prints `.githooks`); user approval.
 ### Step 3: contracts and adapters
 | Commit | Micro-feature | Tests |
 |---|---|---|
-| 3.1 | Ports `PrerequisiteRule`, `LearnerDirectory`, `OfferingStore` with `RequiredCourseRule` and the in-memory adapters | Rule: has it, lacks it, no courses, several courses, null. Directory: found, unknown, replaced, null. Store: initial load, save then load, null |
+| 3.1 | Ports `PrerequisiteRule`, `LearnerDirectory`, `OfferingStore` with `RequiredCourseRule` and the in-memory adapters | Rule: has it, lacks it, no courses, several courses, null. Directory: found, unknown, replaced, null, concurrent saves. Store: initial load, save then load, null |
 
 **Exit check:** `application` imports nothing from `infrastructure` or `cli`.
 
