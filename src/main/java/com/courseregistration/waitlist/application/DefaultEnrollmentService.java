@@ -1,8 +1,10 @@
 package com.courseregistration.waitlist.application;
 
+import com.courseregistration.waitlist.domain.Learner;
 import com.courseregistration.waitlist.domain.LearnerId;
 import com.courseregistration.waitlist.domain.OfferingState;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Applies the enrollment rules to the state held in an {@link OfferingStore}.
@@ -12,25 +14,33 @@ import java.util.Objects;
 public final class DefaultEnrollmentService implements EnrollmentService {
 
     private final LearnerDirectory directory;
+    private final PrerequisiteRule prerequisite;
     private final OfferingStore store;
 
     /**
      * Creates a service.
      *
      * @param directory finds learner records
+     * @param prerequisite decides who is eligible
      * @param store holds the offering state
      * @throws NullPointerException if an argument is null
      */
-    public DefaultEnrollmentService(LearnerDirectory directory, OfferingStore store) {
+    public DefaultEnrollmentService(
+            LearnerDirectory directory, PrerequisiteRule prerequisite, OfferingStore store) {
         this.directory = Objects.requireNonNull(directory, "directory");
+        this.prerequisite = Objects.requireNonNull(prerequisite, "prerequisite");
         this.store = Objects.requireNonNull(store, "store");
     }
 
     @Override
     public EnrollResult enroll(LearnerId id) {
         Objects.requireNonNull(id, "id");
-        if (directory.find(id).isEmpty()) {
+        Optional<Learner> learner = directory.find(id);
+        if (learner.isEmpty()) {
             return new EnrollResult.UnknownLearner();
+        }
+        if (!prerequisite.isSatisfiedBy(learner.get())) {
+            return new EnrollResult.Ineligible();
         }
         store.save(store.load().enroll(id));
         return new EnrollResult.Enrolled();

@@ -17,6 +17,7 @@ public interface EnrollmentService {
      * <p>Outcomes, the first that applies:
      * <ul>
      *   <li>{@link EnrollResult.UnknownLearner}: the learner is not in the directory; state unchanged;</li>
+     *   <li>{@link EnrollResult.Ineligible}: the learner does not meet the prerequisite; state unchanged;</li>
      *   <li>{@link EnrollResult.Enrolled}: the learner takes the seat, last among the enrolled.</li>
      * </ul>
      *

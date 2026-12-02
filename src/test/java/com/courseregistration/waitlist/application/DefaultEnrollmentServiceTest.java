@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.courseregistration.waitlist.application.EnrollResult.Enrolled;
+import com.courseregistration.waitlist.application.EnrollResult.Ineligible;
 import com.courseregistration.waitlist.application.EnrollResult.UnknownLearner;
 import com.courseregistration.waitlist.domain.CourseCode;
 import com.courseregistration.waitlist.domain.Learner;
@@ -21,12 +22,14 @@ import org.junit.jupiter.api.Test;
 class DefaultEnrollmentServiceTest {
 
     private static final CourseCode REQUIRED = new CourseCode("CS-101");
+    private static final CourseCode OTHER_COURSE = new CourseCode("CS-102");
     private static final LearnerId FIRST = new LearnerId("L10001");
     private static final LearnerId SECOND = new LearnerId("L10002");
     private static final LearnerId THIRD = new LearnerId("L10003");
     private static final LearnerId FOURTH = new LearnerId("L10004");
     private static final LearnerId UNKNOWN = new LearnerId("L99999");
 
+    private final PrerequisiteRule prerequisite = new RequiredCourseRule(REQUIRED);
     private final InMemoryLearnerDirectory directory = new InMemoryLearnerDirectory();
 
     @BeforeEach
@@ -41,13 +44,22 @@ class DefaultEnrollmentServiceTest {
 
         @Test
         void rejectsNullDirectory() {
-            assertThatNullPointerException().isThrownBy(() -> new DefaultEnrollmentService(null, store))
+            assertThatNullPointerException()
+                    .isThrownBy(() -> new DefaultEnrollmentService(null, prerequisite, store))
                     .withMessage("directory");
         }
 
         @Test
+        void rejectsNullPrerequisite() {
+            assertThatNullPointerException()
+                    .isThrownBy(() -> new DefaultEnrollmentService(directory, null, store))
+                    .withMessage("prerequisite");
+        }
+
+        @Test
         void rejectsNullStore() {
-            assertThatNullPointerException().isThrownBy(() -> new DefaultEnrollmentService(directory, null))
+            assertThatNullPointerException()
+                    .isThrownBy(() -> new DefaultEnrollmentService(directory, prerequisite, null))
                     .withMessage("store");
         }
     }
@@ -114,6 +126,41 @@ class DefaultEnrollmentServiceTest {
     }
 
     @Nested
+    class EnrollIneligibleLearner {
+
+        @Test
+        void isRejectedWithSeatsOpen() {
+            OfferingState before = state(2, List.of(FIRST), List.of());
+            EnrollmentService service = serviceWith(before);
+            makeIneligible(SECOND);
+
+            assertThat(service.enroll(SECOND)).isEqualTo(new Ineligible());
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void isRejectedWhenFull() {
+            OfferingState before = state(1, List.of(FIRST), List.of());
+            EnrollmentService service = serviceWith(before);
+            makeIneligible(SECOND);
+
+            assertThat(service.enroll(SECOND)).isEqualTo(new Ineligible());
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void mayEnrollOnceEligible() {
+            EnrollmentService service = serviceWith(state(1, List.of(), List.of()));
+            makeIneligible(FIRST);
+            service.enroll(FIRST);
+            makeEligible(FIRST);
+
+            assertThat(service.enroll(FIRST)).isEqualTo(new Enrolled());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of()));
+        }
+    }
+
+    @Nested
     class EnrollFailure {
 
         private final OfferingState before = state(2, List.of(FIRST), List.of());
@@ -143,12 +190,16 @@ class DefaultEnrollmentServiceTest {
         directory.save(new Learner(id, Set.of(REQUIRED)));
     }
 
+    private void makeIneligible(LearnerId id) {
+        directory.save(new Learner(id, Set.of(OTHER_COURSE)));
+    }
+
     private EnrollmentService serviceWith(OfferingState initial) {
         return serviceUsing(directory, new InMemoryOfferingStore(initial));
     }
 
-    private static EnrollmentService serviceUsing(LearnerDirectory learners, OfferingStore store) {
-        return new DefaultEnrollmentService(learners, store);
+    private EnrollmentService serviceUsing(LearnerDirectory learners, OfferingStore store) {
+        return new DefaultEnrollmentService(learners, prerequisite, store);
     }
 
     private static OfferingState state(int capacity, List<LearnerId> enrolled, List<LearnerId> waitlist) {

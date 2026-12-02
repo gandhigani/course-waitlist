@@ -11,6 +11,10 @@ public sealed interface EnrollResult {
     record Enrolled() implements EnrollResult {
     }
 
+    /** The learner does not meet the prerequisite; nothing changed. */
+    record Ineligible() implements EnrollResult {
+    }
+
     /** The learner is not in the directory; nothing changed. */
     record UnknownLearner() implements EnrollResult {
     }
