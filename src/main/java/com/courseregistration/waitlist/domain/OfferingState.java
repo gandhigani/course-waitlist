@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Who holds a seat in the offering and who is waiting for one.
@@ -107,6 +109,56 @@ public record OfferingState(int capacity, List<LearnerId> enrolled, List<Learner
         return new OfferingState(capacity, enrolled, append(waitlist, learner));
     }
 
+    /**
+     * Takes a learner's seat away and offers it to the waiters, earliest first, as a single change.
+     *
+     * <p>Waiters found ineligible are removed until one is eligible and takes the seat. Waiters behind that one are
+     * not tested and keep their order. The seat stays open only if the waitlist is exhausted.
+     *
+     * @param learner the enrolled learner giving up the seat
+     * @param isEligible decides whether a waiter may take the seat; an exception it throws is passed on
+     * @return the next state, the promoted learner, who is last among the enrolled, and the removed waiters
+     * @throws NullPointerException if an argument is null
+     * @throws IllegalArgumentException if the learner is not enrolled
+     */
+    public SeatRelease releaseSeat(LearnerId learner, Predicate<LearnerId> isEligible) {
+        Objects.requireNonNull(learner, "learner");
+        Objects.requireNonNull(isEligible, "isEligible");
+        if (!enrolled.contains(learner)) {
+            throw new IllegalArgumentException("Learner is not enrolled: " + learner.value());
+        }
+        List<LearnerId> remaining = without(enrolled, learner);
+        for (int index = 0; index < waitlist.size(); index++) {
+            if (isEligible.test(waitlist.get(index))) {
+                return promoteFrom(index, remaining);
+            }
+        }
+        return new SeatRelease(new OfferingState(capacity, remaining, List.of()), Optional.empty(), waitlist);
+    }
+
+    /**
+     * Removes a waiting learner from the queue without changing any seat.
+     *
+     * @param learner the waiting learner
+     * @return the state without the learner, the remaining waiters keeping their order
+     * @throws NullPointerException if {@code learner} is null
+     * @throws IllegalArgumentException if the learner is not waiting
+     */
+    public OfferingState leaveWaitlist(LearnerId learner) {
+        Objects.requireNonNull(learner, "learner");
+        if (!waitlist.contains(learner)) {
+            throw new IllegalArgumentException("Learner is not waiting: " + learner.value());
+        }
+        return new OfferingState(capacity, enrolled, without(waitlist, learner));
+    }
+
+    private SeatRelease promoteFrom(int index, List<LearnerId> remaining) {
+        LearnerId promoted = waitlist.get(index);
+        List<LearnerId> stillWaiting = waitlist.subList(index + 1, waitlist.size());
+        OfferingState next = new OfferingState(capacity, append(remaining, promoted), stillWaiting);
+        return new SeatRelease(next, Optional.of(promoted), waitlist.subList(0, index));
+    }
+
     private static void requireValidCapacity(int capacity, List<LearnerId> enrolled) {
         if (capacity < MINIMUM_CAPACITY) {
             throw new IllegalArgumentException("Capacity must be at least " + MINIMUM_CAPACITY + ": " + capacity);
@@ -132,5 +184,9 @@ public record OfferingState(int capacity, List<LearnerId> enrolled, List<Learner
         List<LearnerId> extended = new ArrayList<>(learners);
         extended.add(learner);
         return extended;
+    }
+
+    private static List<LearnerId> without(List<LearnerId> learners, LearnerId learner) {
+        return learners.stream().filter(other -> !other.equals(learner)).toList();
     }
 }
