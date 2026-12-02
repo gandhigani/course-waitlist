@@ -47,10 +47,10 @@ public final class DefaultEnrollmentService implements EnrollmentService {
     @Override
     public DropResult drop(LearnerId id) {
         Objects.requireNonNull(id, "id");
-        SeatRelease release = store.load().releaseSeat(id, this::isEligible);
-        DropResult result = new DropResult.Dropped(release.promoted(), release.removed());
-        store.save(release.next());
-        return result;
+        if (directory.find(id).isEmpty()) {
+            return new DropResult.UnknownLearner();
+        }
+        return dropKnown(id, store.load());
     }
 
     @Override
@@ -80,6 +80,16 @@ public final class DefaultEnrollmentService implements EnrollmentService {
         OfferingState next = state.joinWaitlist(id);
         EnrollResult result = new EnrollResult.Waitlisted(next.waitlist().size());
         store.save(next);
+        return result;
+    }
+
+    private DropResult dropKnown(LearnerId id, OfferingState state) {
+        if (!state.isEnrolled(id)) {
+            return new DropResult.NotEnrolled();
+        }
+        SeatRelease release = state.releaseSeat(id, this::isEligible);
+        DropResult result = new DropResult.Dropped(release.promoted(), release.removed());
+        store.save(release.next());
         return result;
     }
 

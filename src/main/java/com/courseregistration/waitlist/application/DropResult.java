@@ -31,4 +31,12 @@ public sealed interface DropResult {
             removed = List.copyOf(removed);
         }
     }
+
+    /** The learner holds no seat, for example because they already dropped it; nothing changed. */
+    record NotEnrolled() implements DropResult {
+    }
+
+    /** The learner is not in the directory; nothing changed. */
+    record UnknownLearner() implements DropResult {
+    }
 }

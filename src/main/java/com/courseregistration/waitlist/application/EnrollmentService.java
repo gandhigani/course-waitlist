@@ -38,9 +38,14 @@ public interface EnrollmentService {
      * enrolled. Waiters behind that one are not checked and keep their order. The seat stays open only if nobody is
      * left waiting. The dropping learner may be ineligible, and may enroll again as a new request.
      *
-     * <p>The outcome is {@link DropResult.Dropped}.
+     * <p>Outcomes, the first that applies:
+     * <ul>
+     *   <li>{@link DropResult.UnknownLearner}: the learner is not in the directory; state unchanged;</li>
+     *   <li>{@link DropResult.NotEnrolled}: the learner holds no seat; state unchanged;</li>
+     *   <li>{@link DropResult.Dropped}: the seat was released and offered to the waiters.</li>
+     * </ul>
      *
-     * @param id the learner's ID; the learner must be enrolled
+     * @param id the learner's ID
      * @return the outcome
      * @throws NullPointerException if {@code id} is null
      */

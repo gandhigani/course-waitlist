@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.courseregistration.waitlist.application.DropResult.Dropped;
+import com.courseregistration.waitlist.application.DropResult.NotEnrolled;
 import com.courseregistration.waitlist.application.EnrollResult.AlreadyEnrolled;
 import com.courseregistration.waitlist.application.EnrollResult.AlreadyWaitlisted;
 import com.courseregistration.waitlist.application.EnrollResult.Enrolled;
@@ -466,6 +467,82 @@ class DefaultEnrollmentServiceTest {
 
             assertThat(service.drop(THIRD)).isEqualTo(new Dropped(Optional.of(FOURTH), List.of()));
             assertThat(service.status()).isEqualTo(state(1, List.of(FOURTH), List.of(SECOND)));
+        }
+    }
+
+    @Nested
+    class DropUnknownLearner {
+
+        @Test
+        void isRejectedWithSeatsOpen() {
+            OfferingState before = state(2, List.of(FIRST), List.of());
+            EnrollmentService service = serviceWith(before);
+
+            assertThat(service.drop(UNKNOWN)).isEqualTo(new DropResult.UnknownLearner());
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void isRejectedWhenFull() {
+            OfferingState before = state(1, List.of(FIRST), List.of(SECOND));
+            EnrollmentService service = serviceWith(before);
+
+            assertThat(service.drop(UNKNOWN)).isEqualTo(new DropResult.UnknownLearner());
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void isRejectedEvenIfHoldingASeat() {
+            OfferingState before = state(1, List.of(UNKNOWN), List.of(FIRST));
+            EnrollmentService service = serviceWith(before);
+
+            assertThat(service.drop(UNKNOWN)).isEqualTo(new DropResult.UnknownLearner());
+            assertThat(service.status()).isEqualTo(before);
+        }
+    }
+
+    @Nested
+    class DropNeverEnrolledLearner {
+
+        @Test
+        void isRejectedWhenNobodyIsEnrolled() {
+            OfferingState before = state(1, List.of(), List.of());
+            EnrollmentService service = serviceWith(before);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new NotEnrolled());
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void isRejectedWithoutPromotingOrRemovingWaiters() {
+            OfferingState before = state(1, List.of(FIRST), List.of(SECOND, THIRD));
+            EnrollmentService service = serviceWith(before);
+            makeIneligible(SECOND);
+
+            assertThat(service.drop(FOURTH)).isEqualTo(new NotEnrolled());
+            assertThat(service.status()).isEqualTo(before);
+        }
+    }
+
+    @Nested
+    class DropAgain {
+
+        @Test
+        void isRejectedWithTheSeatOpen() {
+            EnrollmentService service = serviceWith(state(2, List.of(FIRST, SECOND), List.of()));
+            service.drop(FIRST);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new NotEnrolled());
+            assertThat(service.status()).isEqualTo(state(2, List.of(SECOND), List.of()));
+        }
+
+        @Test
+        void isRejectedWithoutASecondPromotion() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of(SECOND, THIRD)));
+            service.drop(FIRST);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new NotEnrolled());
+            assertThat(service.status()).isEqualTo(state(1, List.of(SECOND), List.of(THIRD)));
         }
     }
 
