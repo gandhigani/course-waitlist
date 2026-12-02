@@ -9,3 +9,19 @@
 - Raw transcripts are checked for secrets before they're committed.
 
 
+
+### Session 20261202-125131 — Java CLI scaffold, guidelines and step 0 design
+- Prompt(s): "create the following: A Java 21 Maven scaffold … a detailed CLAUDE.md … And a design document … Scafolding and design and claude guidelines only — no code yet."; "apply instructions in @docs/prompts/0"; "Approved. Apply as summarised…"; "commit"
+- AI response (summary): Read the assessment PDF and produced a Java 21 Maven scaffold with JUnit and AssertJ, a `CLAUDE.md` of engineering rules, and `docs/DESIGN.md` (steps 0–9, locked after the user's answers). Fixed the pre-commit hook (shebang on line 1, checks the working tree for unstaged or untracked changes under `src`, `pom.xml`, `.mvn`, `mvnw`). Committed step 0 as three commits after the user approved. No application code or tests yet.
+- Decision: Accepted
+- Files touched: pom.xml, mvnw, mvnw.cmd, .mvn/, .editorconfig, src/ (package-info stubs), .githooks/pre-commit, CLAUDE.md, docs/DESIGN.md, docs/prompts/02-design-prompt.md, README.md (commit 3, per plan)
+- Verification: `./mvnw -B clean verify` passed on the empty scaffold, including a final run before the commits. Throwaway code in a scratch copy: valid code passed on JDK 21, 26 and 27; deliberately broken code (uncovered branch, failing test, missing Javadoc, compiler warning, hung test, empty suite) failed the build. Hook tested in a scratch repo: accepted a clean commit, blocked broken code, a staged/unstaged mismatch and an untracked source file. Each step-0 commit passed the hook on JDK 21 (per the session; not re-run here).
+
+
+### Session 20261202-131354 — Domain value types, then offering state (steps 1–2)
+
+- Prompt(s): "Run Step 1 from desgin.md and make commits as the test gate passes"; "email is [user's account email, omitted] use it and change previous commits…"; "Move on to step2 and complete step 2"
+- AI response (summary): Step 1 added validated `LearnerId`, `CourseCode` and `Learner` with contract tests written first. Step 2 added `OfferingState` (enroll, join/leave waitlist, release seat with promotion) with invariant checks. Each row was one commit through the pre-commit gate. At the user's request, the five earlier commits were rewritten to the user's account email (local history, no remote).
+- Decision: DRAFT — Accepted
+- Files touched: `domain/LearnerId`, `CourseCode`, `Learner`, `OfferingState`, `SeatRelease` and their tests; `pom.xml` (`failIfNoTests`); `docs/DESIGN.md`; `.gitkeep` removed. Commits `13cda79`→`1688ccd`, `43c8b25`, `760a3ca`. `AI_USAGE.md` and `ai-sessions/` left uncommitted.
+- Verification: Step 1 `./mvnw -B clean verify`: 63 tests pass, no warnings, coverage met. Step 2.1: 94 tests pass; step 2.2: 118 tests pass. Deliberate breakage checks: 15 of 15 and 11 of 11 caught (scratch copy). Builds ran on JDK 26 with `--release 21`, not JDK 21.
