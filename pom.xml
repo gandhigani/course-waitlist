@@ -123,6 +123,8 @@
         <configuration>
           <failIfNoTests>${surefire.failIfNoTests}</failIfNoTests>
           <systemPropertyVariables>
+            <!-- The jar end-to-end test starts the same main class as the packaged jar. -->
+            <main.class>${main.class}</main.class>
             <!-- A hung test fails instead of blocking the build. -->
             <junit.jupiter.execution.timeout.default>10 s</junit.jupiter.execution.timeout.default>
             <junit.jupiter.execution.timeout.thread.mode.default>SEPARATE_THREAD</junit.jupiter.execution.timeout.thread.mode.default>
