@@ -14,7 +14,7 @@ prototype with an in-memory store. Exclusions are listed in `CLAUDE.md` section 
 |---|---|---|
 | P1 | The offering has one required course, fixed at startup. A learner is eligible when their completed courses contain it. | Smallest rule that exercises prerequisites. |
 | P2 | An ineligible enroll request is rejected and the learner does **not** join the waitlist. | The brief says eligible learners join. |
-| P3 | Eligibility is checked again at promotion. A waiting learner who has become ineligible is **skipped and removed** from the waitlist, and the next waiter is tried. They must request again and join the end. | Simpler invariants; a permanently ineligible learner cannot stay in the queue indefinitely. |
+| P3 | Eligibility is checked again at promotion. A waiting learner who has become ineligible is **skipped and removed** from the waitlist, and the next waiter is tried. A waiter without a directory record counts as ineligible. They must request again and join the end. | Simpler invariants; a permanently ineligible learner cannot stay in the queue indefinitely. |
 | P4 | Eligibility is checked on an enroll request and on promotion, never for enrolled learners. An enrolled learner who later loses it stays enrolled. | Forced removal is outside the brief. |
 | P5 | Promotion stops when the seat is filled or the waitlist is empty, so a seat stays open only when nobody is waiting. | Keeps I6 true and means a newcomer can never overtake a waiter. |
 | P7 | A waitlisted learner can drop: they leave the queue and no seat changes. | A learner must be able to withdraw a request. |
