@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.courseregistration.waitlist.application.DropResult.Dropped;
 import com.courseregistration.waitlist.application.EnrollResult.AlreadyEnrolled;
 import com.courseregistration.waitlist.application.EnrollResult.AlreadyWaitlisted;
 import com.courseregistration.waitlist.application.EnrollResult.Enrolled;
@@ -17,6 +18,7 @@ import com.courseregistration.waitlist.domain.OfferingState;
 import com.courseregistration.waitlist.infrastructure.InMemoryLearnerDirectory;
 import com.courseregistration.waitlist.infrastructure.InMemoryOfferingStore;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -297,6 +299,214 @@ class DefaultEnrollmentServiceTest {
         }
     }
 
+    @Nested
+    class DropWithEmptyWaitlist {
+
+        @Test
+        void reopensTheOnlySeat() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of()));
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.empty(), List.of()));
+            assertThat(service.status()).isEqualTo(state(1, List.of(), List.of()));
+        }
+
+        @Test
+        void keepsOrderOfTheOtherEnrolled() {
+            EnrollmentService service = serviceWith(state(3, List.of(FIRST, SECOND, THIRD), List.of()));
+
+            assertThat(service.drop(SECOND)).isEqualTo(new Dropped(Optional.empty(), List.of()));
+            assertThat(service.status()).isEqualTo(state(3, List.of(FIRST, THIRD), List.of()));
+        }
+
+        @Test
+        void letsTheLearnerEnrollAgain() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of()));
+            service.drop(FIRST);
+
+            assertThat(service.enroll(FIRST)).isEqualTo(new Enrolled());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of()));
+        }
+
+        @Test
+        void isAllowedWhenNoLongerEligible() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of()));
+            makeIneligible(FIRST);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.empty(), List.of()));
+            assertThat(service.status()).isEqualTo(state(1, List.of(), List.of()));
+        }
+    }
+
+    @Nested
+    class DropPromotesInOrder {
+
+        @Test
+        void promotesTheOnlyWaiter() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of(SECOND)));
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(SECOND), List.of()));
+            assertThat(service.status()).isEqualTo(state(1, List.of(SECOND), List.of()));
+        }
+
+        @Test
+        void promotesTheEarliestWaiterNotTheLowestId() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of(FOURTH, SECOND, THIRD)));
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(FOURTH), List.of()));
+            assertThat(service.status()).isEqualTo(state(1, List.of(FOURTH), List.of(SECOND, THIRD)));
+        }
+
+        @Test
+        void promotesInJoinOrderOverSeveralDrops() {
+            EnrollmentService service = serviceWith(state(2, List.of(FIRST, SECOND), List.of()));
+            service.enroll(FOURTH);
+            service.enroll(THIRD);
+
+            assertThat(service.drop(SECOND)).isEqualTo(new Dropped(Optional.of(FOURTH), List.of()));
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(THIRD), List.of()));
+            assertThat(service.status()).isEqualTo(state(2, List.of(FOURTH, THIRD), List.of()));
+        }
+
+        @Test
+        void letsTheDroppedLearnerRejoinOnlyAtTheEnd() {
+            EnrollmentService service = serviceWith(state(1, List.of(FIRST), List.of(SECOND, THIRD)));
+            service.drop(FIRST);
+
+            assertThat(service.enroll(FIRST)).isEqualTo(new Waitlisted(2));
+            assertThat(service.status()).isEqualTo(state(1, List.of(SECOND), List.of(THIRD, FIRST)));
+        }
+    }
+
+    @Nested
+    class DropRemovesIneligibleWaiters {
+
+        private final EnrollmentService service =
+                serviceWith(state(1, List.of(FIRST), List.of(SECOND, THIRD, FOURTH)));
+
+        @Test
+        void removesIneligibleHead() {
+            makeIneligible(SECOND);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(THIRD), List.of(SECOND)));
+            assertThat(service.status()).isEqualTo(state(1, List.of(THIRD), List.of(FOURTH)));
+        }
+
+        @Test
+        void leavesIneligibleWaiterBehindThePromotedOne() {
+            makeIneligible(THIRD);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(SECOND), List.of()));
+            assertThat(service.status()).isEqualTo(state(1, List.of(SECOND), List.of(THIRD, FOURTH)));
+        }
+
+        @Test
+        void removesIneligibleMiddleOnceItIsReached() {
+            makeIneligible(THIRD);
+            service.drop(FIRST);
+
+            assertThat(service.drop(SECOND)).isEqualTo(new Dropped(Optional.of(FOURTH), List.of(THIRD)));
+            assertThat(service.status()).isEqualTo(state(1, List.of(FOURTH), List.of()));
+        }
+
+        @Test
+        void reportsSeveralRemovedInQueueOrder() {
+            makeIneligible(SECOND);
+            makeIneligible(THIRD);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(FOURTH), List.of(SECOND, THIRD)));
+            assertThat(service.status()).isEqualTo(state(1, List.of(FOURTH), List.of()));
+        }
+
+        @Test
+        void opensTheSeatWhenAllAreIneligible() {
+            List.of(SECOND, THIRD, FOURTH).forEach(DefaultEnrollmentServiceTest.this::makeIneligible);
+
+            assertThat(service.drop(FIRST))
+                    .isEqualTo(new Dropped(Optional.empty(), List.of(SECOND, THIRD, FOURTH)));
+            assertThat(service.status()).isEqualTo(state(1, List.of(), List.of()));
+        }
+
+        @Test
+        void removesWaiterWithoutRecord() {
+            EnrollmentService withUnknownWaiter = serviceWith(state(1, List.of(FIRST), List.of(UNKNOWN, SECOND)));
+
+            assertThat(withUnknownWaiter.drop(FIRST))
+                    .isEqualTo(new Dropped(Optional.of(SECOND), List.of(UNKNOWN)));
+            assertThat(withUnknownWaiter.status()).isEqualTo(state(1, List.of(SECOND), List.of()));
+        }
+
+        @Test
+        void promotesWaiterWhoRegainedEligibility() {
+            makeIneligible(SECOND);
+            makeEligible(SECOND);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(SECOND), List.of()));
+            assertThat(service.status()).isEqualTo(state(1, List.of(SECOND), List.of(THIRD, FOURTH)));
+        }
+
+        @Test
+        void rejectsNewRequestOfRemovedWaiterStillIneligible() {
+            makeIneligible(SECOND);
+            service.drop(FIRST);
+
+            assertThat(service.enroll(SECOND)).isEqualTo(new Ineligible());
+            assertThat(service.status()).isEqualTo(state(1, List.of(THIRD), List.of(FOURTH)));
+        }
+
+        @Test
+        void queuesRemovedWaiterAtTheEndOnNewRequest() {
+            makeIneligible(SECOND);
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(THIRD), List.of(SECOND)));
+            assertThat(service.status()).isEqualTo(state(1, List.of(THIRD), List.of(FOURTH)));
+
+            makeEligible(SECOND);
+            assertThat(service.enroll(SECOND)).isEqualTo(new Waitlisted(2));
+            assertThat(service.status()).isEqualTo(state(1, List.of(THIRD), List.of(FOURTH, SECOND)));
+
+            assertThat(service.drop(THIRD)).isEqualTo(new Dropped(Optional.of(FOURTH), List.of()));
+            assertThat(service.status()).isEqualTo(state(1, List.of(FOURTH), List.of(SECOND)));
+        }
+    }
+
+    @Nested
+    class DropFailure {
+
+        private final OfferingState before = state(1, List.of(FIRST), List.of(SECOND, THIRD));
+        private final OfferingStore store = new InMemoryOfferingStore(before);
+
+        @Test
+        void rejectsNullLeavingStateUnchanged() {
+            EnrollmentService service = serviceUsing(directory, store);
+
+            assertThatNullPointerException().isThrownBy(() -> service.drop(null)).withMessage("id");
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void isUndoneWhenDirectoryFailsDuringPromotion() {
+            makeIneligible(SECOND);
+            FailingDirectory failing = new FailingDirectory(directory, THIRD);
+            EnrollmentService service = serviceUsing(failing, store);
+
+            assertThatThrownBy(() -> service.drop(FIRST)).isSameAs(failing.failure);
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void canBeRetriedOnceDirectoryRecovers() {
+            makeIneligible(SECOND);
+            FailingDirectory failing = new FailingDirectory(directory, THIRD);
+            EnrollmentService service = serviceUsing(failing, store);
+            assertThatThrownBy(() -> service.drop(FIRST)).isSameAs(failing.failure);
+
+            failing.recover();
+
+            assertThat(service.drop(FIRST)).isEqualTo(new Dropped(Optional.of(THIRD), List.of(SECOND)));
+            assertThat(service.status()).isEqualTo(state(1, List.of(THIRD), List.of()));
+        }
+    }
+
     private void makeEligible(LearnerId id) {
         directory.save(new Learner(id, Set.of(REQUIRED)));
     }
@@ -315,5 +525,31 @@ class DefaultEnrollmentServiceTest {
 
     private static OfferingState state(int capacity, List<LearnerId> enrolled, List<LearnerId> waitlist) {
         return new OfferingState(capacity, enrolled, waitlist);
+    }
+
+    /** Fails when one learner is looked up, until told to recover. */
+    private static final class FailingDirectory implements LearnerDirectory {
+
+        private final IllegalStateException failure = new IllegalStateException("directory unavailable");
+        private final LearnerDirectory delegate;
+        private final LearnerId failsOn;
+        private boolean recovered;
+
+        private FailingDirectory(LearnerDirectory delegate, LearnerId failsOn) {
+            this.delegate = delegate;
+            this.failsOn = failsOn;
+        }
+
+        private void recover() {
+            recovered = true;
+        }
+
+        @Override
+        public Optional<Learner> find(LearnerId id) {
+            if (!recovered && id.equals(failsOn)) {
+                throw failure;
+            }
+            return delegate.find(id);
+        }
     }
 }

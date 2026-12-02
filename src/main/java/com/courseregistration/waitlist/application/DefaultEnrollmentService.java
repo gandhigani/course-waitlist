@@ -3,6 +3,7 @@ package com.courseregistration.waitlist.application;
 import com.courseregistration.waitlist.domain.Learner;
 import com.courseregistration.waitlist.domain.LearnerId;
 import com.courseregistration.waitlist.domain.OfferingState;
+import com.courseregistration.waitlist.domain.SeatRelease;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -44,6 +45,15 @@ public final class DefaultEnrollmentService implements EnrollmentService {
     }
 
     @Override
+    public DropResult drop(LearnerId id) {
+        Objects.requireNonNull(id, "id");
+        SeatRelease release = store.load().releaseSeat(id, this::isEligible);
+        DropResult result = new DropResult.Dropped(release.promoted(), release.removed());
+        store.save(release.next());
+        return result;
+    }
+
+    @Override
     public OfferingState status() {
         return store.load();
     }
@@ -71,5 +81,9 @@ public final class DefaultEnrollmentService implements EnrollmentService {
         EnrollResult result = new EnrollResult.Waitlisted(next.waitlist().size());
         store.save(next);
         return result;
+    }
+
+    private boolean isEligible(LearnerId id) {
+        return directory.find(id).filter(prerequisite::isSatisfiedBy).isPresent();
     }
 }

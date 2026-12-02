@@ -4,7 +4,7 @@ import com.courseregistration.waitlist.domain.LearnerId;
 import com.courseregistration.waitlist.domain.OfferingState;
 
 /**
- * Enrolls learners in the one offering, queueing them while it is full.
+ * Enrolls learners in the one offering, queues them while it is full and promotes them as seats open.
  *
  * <p>A call applies all of its changes or none: if it throws, the state is unchanged. Implementations document their
  * thread-safety.
@@ -29,6 +29,22 @@ public interface EnrollmentService {
      * @throws NullPointerException if {@code id} is null
      */
     EnrollResult enroll(LearnerId id);
+
+    /**
+     * Gives up a learner's seat and offers it to the waiters, earliest first.
+     *
+     * <p>Each waiter's eligibility is judged on their record at that moment; a waiter without a record is ineligible.
+     * Ineligible waiters are removed from the waitlist until one is eligible and takes the seat, last among the
+     * enrolled. Waiters behind that one are not checked and keep their order. The seat stays open only if nobody is
+     * left waiting. The dropping learner may be ineligible, and may enroll again as a new request.
+     *
+     * <p>The outcome is {@link DropResult.Dropped}.
+     *
+     * @param id the learner's ID; the learner must be enrolled
+     * @return the outcome
+     * @throws NullPointerException if {@code id} is null
+     */
+    DropResult drop(LearnerId id);
 
     /**
      * Reads the offering without changing it.
