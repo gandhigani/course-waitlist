@@ -49,3 +49,11 @@
 - Decision:  Edited Design
 - Files touched: `docs/DESIGN.md` (P3 rule); drop and promotion source and test files in `ae8642d`, `29f735c`, `ca0736c` (exact paths not recorded in this summary)
 - Verification: `./mvnw -B clean verify`: 211 tests, 0 failures, 0 errors, 0 skipped, coverage checks met, BUILD SUCCESS. Pre-commit gate passed for all four commits. Mutations (`./mvnw -B test`, code restored after each): reversed promotion order, 15 failing; skipped eligibility check, 9; skipped unknown-learner check, 4; no save on leaving waitlist, 8. Red-first was seen for 5.1–5.3, except `DropResultTest` (partly written with its record) and one 5.3 test that passed early.
+
+### Session 20261202-140140 — Step 7 concurrency: service lock and exit check
+
+- Prompt(s): "read design.md and complete step 6 and commit as test gate passes"; "How do i do that" (exit-check steps); "[ERROR] Tests run: 318, Failures: 94, Errors: 0, Skipped: 0"; "restored the lock, all 318 tests pass."
+- AI response (summary): Step 6 did not exist in `docs/DESIGN.md`, so the assistant did step 7 (concurrency) instead, as the user chose. It put every service call under one `ReentrantLock`, added thread-safety to the `EnrollmentService` Javadoc, and wrote concurrency tests, including deterministic tests that pause or fail a port call. It committed `a7dc0e4` and gave step-by-step instructions for the human exit check (remove the lock, see failures, restore).
+- Decision: Accepted
+- Files touched: `DefaultEnrollmentService.java` (lock added in `a7dc0e4`; comment-out used only for the exit check, then restored), `EnrollmentService.java` (Javadoc), `DefaultEnrollmentServiceConcurrencyTest.java` (new)
+- Verification: `./mvnw -B clean verify`: 318 tests pass, coverage met, no warnings, pre-commit hook passed. Before the lock existed, 96 of 107 concurrency runs failed. Three repeat runs with the lock: 107 of 107 passed each time. Per-method lock removal: 53, 41 and 1 failures for `enroll`, `drop` and `status`. Lock removed, full suite (user run): 318 run, 94 failures. Lock restored (user run): 318 pass. The design's repeated human exit-check runs were not confirmed beyond the single user run.
