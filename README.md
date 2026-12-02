@@ -1,0 +1,1 @@
+- `.claude/` — Claude Code settings and a `/clear` hook that records each AI session (see docs/AI_USAGE.md).
