@@ -41,3 +41,11 @@
 - Decision:  Accepted
 - Files touched: Step 4 code, tests and commits `3908c95`, `2562bb5`, `9978519`, `39b9def` (`DefaultEnrollmentService`, `DefaultEnrollmentServiceTest`, and the enrollment service interface; exact list not re-verified). `docs/DESIGN.md` and `README.md` unchanged. Working tree at session start: `docs/AI_USAGE.md` modified, `docs/ai-sessions/20261202-133318.md` untracked.
 - Verification: `./mvnw -B clean verify` on the last commit: BUILD SUCCESS, 169 tests, 0 failures or skips, no warnings, coverage thresholds met, no exclusions. Each rule disabled in turn, `./mvnw -B test -Dtest=DefaultEnrollmentServiceTest`: 3, 4, 4, 4 and 2 of 25 tests failed, then restored. Red-first was seen for each commit, except guard tests that passed from the start.
+
+### Session 20261202-133812 — Step 5 drop and FIFO promotion
+
+- Prompt(s): "read design.md and complete step 5 and commit as test gate passes"; "agreed, add it to P3 in design.md and commit"
+- AI response (summary): Built step 5 in three TDD micro-feature commits: drop releases the seat and promotes the earliest eligible waiter (5.1), invalid drops return `UnknownLearner`/`NotEnrolled` (5.2), and a waiting learner can leave the waitlist (5.3). Flagged that the design didn't cover a waiter with no directory record. Treated as ineligible and removed; the user agreed and it was added to P3 (`e43f842`). Stopped at the end of step 5.
+- Decision:  Edited Design
+- Files touched: `docs/DESIGN.md` (P3 rule); drop and promotion source and test files in `ae8642d`, `29f735c`, `ca0736c` (exact paths not recorded in this summary)
+- Verification: `./mvnw -B clean verify`: 211 tests, 0 failures, 0 errors, 0 skipped, coverage checks met, BUILD SUCCESS. Pre-commit gate passed for all four commits. Mutations (`./mvnw -B test`, code restored after each): reversed promotion order, 15 failing; skipped eligibility check, 9; skipped unknown-learner check, 4; no save on leaving waitlist, 8. Red-first was seen for 5.1–5.3, except `DropResultTest` (partly written with its record) and one 5.3 test that passed early.
