@@ -257,6 +257,13 @@ Step 6 was removed with P6; later steps keep their numbers.
 
 ## 11. Known limitations
 
+- **One course offering only.** Each run handles a single offering; there is no catalog and no second course or term.
+- **Registration phase only.** The program simulates enrolling, waiting, dropping and promotion. What happens afterwards
+  is not coded: no course in progress, completed or failed, and no graduation. A seat opens only through a drop. The
+  completed courses of a learner are operator input for the prerequisite; nothing here adds to them, and the offering has
+  no code of its own, so a learner who already took it is not detected.
+- Both limits are deliberate and match the brief: its problem statement and scope boundaries ask for one offering's
+  enrollment, drop and waitlist-promotion slice, and no acceptance criterion (section 10) needs a later phase.
 - State is in memory and lost on exit; one process only.
 - Temporary ineligibility can cost a waiting learner their place (P3). It is noticed only when promotion reaches them,
   and they are not notified; only the dropping caller's result lists removals.
