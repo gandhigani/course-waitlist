@@ -57,3 +57,10 @@
 - Decision: Accepted
 - Files touched: `DefaultEnrollmentService.java` (lock added in `a7dc0e4`; comment-out used only for the exit check, then restored), `EnrollmentService.java` (Javadoc), `DefaultEnrollmentServiceConcurrencyTest.java` (new)
 - Verification: `./mvnw -B clean verify`: 318 tests pass, coverage met, no warnings, pre-commit hook passed. Before the lock existed, 96 of 107 concurrency runs failed. Three repeat runs with the lock: 107 of 107 passed each time. Per-method lock removal: 53, 41 and 1 failures for `enroll`, `drop` and `status`. Lock removed, full suite (user run): 318 run, 94 failures. Lock restored (user run): 318 pass. The design's repeated human exit-check runs were not confirmed beyond the single user run.
+
+### Session 20261202-141925 — Jar end-to-end test (step 8) and limitations/README (step 9)
+- Prompt(s): "add a step in 8 to write a test that … mimics running from jar and test end to end happy and failure cases, and then execute step 8 and commit"; "in design document limitations … complete step 9 and commit, readme should also say how should one run and use this"
+- AI response (summary): Added design step 8.5 and built step 8 (command parsing, result rendering, session loop, `Main`, jar end-to-end test) in red-green order, one commit per row. Step 9 added design section 11 (single offering, registration phase only), a README, and redaction of personal data from two session transcripts. Verified the limitations wording against the brief. Left the AI-record review and the manual jar exit check to the user.
+- Decision: Accepted
+- Files touched: docs/DESIGN.md, README.md, pom.xml, cli sources and tests, JarEndToEndTest, session transcripts under docs/ai-sessions/
+- Verification: `./mvnw -B clean verify` passed with 445 tests, no failures or warnings, and coverage met, on JDK 21 from a fresh clone and again on JDK 26. Break-the-rule checks each produced failures (2, 2, 18, 7), then were restored. The README test commands pass. Windows README instructions were not tested.
