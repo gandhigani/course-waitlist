@@ -7,17 +7,21 @@ import com.courseregistration.waitlist.domain.SeatRelease;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Applies the enrollment rules to the state held in an {@link OfferingStore}.
  *
- * <p>Must be the only writer to its store. Not thread-safe: callers must serialise access.
+ * <p>Thread-safe: one lock covers the whole of each call, reads included. The lock is non-fair, so concurrent callers
+ * are accepted in the order they obtain it. Must be the only user of its store, because the lock is not shared.
  */
 public final class DefaultEnrollmentService implements EnrollmentService {
 
     private final LearnerDirectory directory;
     private final PrerequisiteRule prerequisite;
     private final OfferingStore store;
+    private final Lock lock = new ReentrantLock();
 
     /**
      * Creates a service.
@@ -37,25 +41,40 @@ public final class DefaultEnrollmentService implements EnrollmentService {
     @Override
     public EnrollResult enroll(LearnerId id) {
         Objects.requireNonNull(id, "id");
-        Optional<Learner> learner = directory.find(id);
-        if (learner.isEmpty()) {
-            return new EnrollResult.UnknownLearner();
+        lock.lock();
+        try {
+            Optional<Learner> learner = directory.find(id);
+            if (learner.isEmpty()) {
+                return new EnrollResult.UnknownLearner();
+            }
+            return enrollKnown(learner.get(), store.load());
+        } finally {
+            lock.unlock();
         }
-        return enrollKnown(learner.get(), store.load());
     }
 
     @Override
     public DropResult drop(LearnerId id) {
         Objects.requireNonNull(id, "id");
-        if (directory.find(id).isEmpty()) {
-            return new DropResult.UnknownLearner();
+        lock.lock();
+        try {
+            if (directory.find(id).isEmpty()) {
+                return new DropResult.UnknownLearner();
+            }
+            return dropKnown(id, store.load());
+        } finally {
+            lock.unlock();
         }
-        return dropKnown(id, store.load());
     }
 
     @Override
     public OfferingState status() {
-        return store.load();
+        lock.lock();
+        try {
+            return store.load();
+        } finally {
+            lock.unlock();
+        }
     }
 
     private EnrollResult enrollKnown(Learner learner, OfferingState state) {

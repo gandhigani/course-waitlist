@@ -6,8 +6,10 @@ import com.courseregistration.waitlist.domain.OfferingState;
 /**
  * Enrolls learners in the one offering, queues them while it is full and promotes them as seats open.
  *
- * <p>A call applies all of its changes or none: if it throws, the state is unchanged. Implementations document their
- * thread-safety.
+ * <p>A call applies all of its changes or none: if it throws, the state is unchanged and the service stays usable.
+ *
+ * <p>Implementations are thread-safe: calls, reads included, take effect one at a time. Among concurrent callers,
+ * "earliest" means first accepted by the service, not first to arrive.
  */
 public interface EnrollmentService {
 
