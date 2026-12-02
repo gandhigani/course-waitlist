@@ -22,6 +22,14 @@
 
 - Prompt(s): "Run Step 1 from desgin.md and make commits as the test gate passes"; "email is [user's account email, omitted] use it and change previous commits…"; "Move on to step2 and complete step 2"
 - AI response (summary): Step 1 added validated `LearnerId`, `CourseCode` and `Learner` with contract tests written first. Step 2 added `OfferingState` (enroll, join/leave waitlist, release seat with promotion) with invariant checks. Each row was one commit through the pre-commit gate. At the user's request, the five earlier commits were rewritten to the user's account email (local history, no remote).
-- Decision: DRAFT — Accepted
+- Decision: Accepted
 - Files touched: `domain/LearnerId`, `CourseCode`, `Learner`, `OfferingState`, `SeatRelease` and their tests; `pom.xml` (`failIfNoTests`); `docs/DESIGN.md`; `.gitkeep` removed. Commits `13cda79`→`1688ccd`, `43c8b25`, `760a3ca`. `AI_USAGE.md` and `ai-sessions/` left uncommitted.
 - Verification: Step 1 `./mvnw -B clean verify`: 63 tests pass, no warnings, coverage met. Step 2.1: 94 tests pass; step 2.2: 118 tests pass. Deliberate breakage checks: 15 of 15 and 11 of 11 caught (scratch copy). Builds ran on JDK 26 with `--release 21`, not JDK 21.
+
+### Session 20261202-132801 — Step 3 ports and adapters, then design and step 8 alignment
+
+- Prompt(s): "Read Design.md and complete step 3"; "i did exit check, checking if you are doing exit checks as well? if so commit, if not, complete exit check by yousself as well and commit"; "yes make the foretold design changes and lock the document."; "make step 8 change to be inline with the changes we did and commit"
+- AI response (summary): Built step 3 (row 3.1): ports `PrerequisiteRule`, `LearnerDirectory`, `OfferingStore`, `RequiredCourseRule`, and in-memory adapters. Committed as `94086e3` after an independent `jdeps` exit check. Recorded `LearnerDirectory.save` and store locking in DESIGN.md (`6c2b991`), then aligned step 8 rows 8.3/8.4 with that design (`38f3904`). Did not start step 4.
+- Decision: Accepted
+- Files touched: `docs/DESIGN.md`; step 3 port, adapter and test sources in `application` and `infrastructure`; step 8 session loop and `Main` wiring (per commits `94086e3`, `6c2b991`, `38f3904`)
+- Verification: `./mvnw -B clean verify` on step 3: passed, 138 tests (20 new), no warnings, coverage met. `jdeps -verbose:package target/classes`: `application` depends only on `domain` and the JDK. Grep for `waitlist.infrastructure`/`waitlist.cli` in `application` and `domain`: no matches. 16 of 16 deliberate breakages caught in a scratch copy. Pre-commit gate passed for all three commits; step 8 reported no separate test count.
