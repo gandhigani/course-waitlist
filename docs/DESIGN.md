@@ -229,8 +229,8 @@ Step 6 was removed with P6; later steps keep their numbers.
 |---|---|---|
 | 8.1 | Command parsing | Every command; blank, unknown, missing and extra arguments, malformed ID, extra whitespace |
 | 8.2 | Result rendering | Every outcome, including `LeftWaitlist`; drops with and without promotion and removals |
-| 8.3 | Session loop | `exit`, end of input, continues after an error |
-| 8.4 | `Main`: startup arguments, wiring, end-to-end run | Valid; missing, non-numeric, zero and negative capacity; bad course; exit codes through a separate process. `main` is one line, `System.exit(run(...))`, and the only approved coverage exclusion; `run` is fully covered. Scripted session covering AC 1 to 5 through text input, including leaving the queue and a removed waiter |
+| 8.3 | Session loop; takes the service and a `Consumer<Learner>` for the `learner` command | `exit`, end of input, continues after an error; `learner` passes the record to the consumer, a malformed one passes nothing |
+| 8.4 | `Main`: startup arguments, wiring (passes `InMemoryLearnerDirectory.save` as the consumer), end-to-end run | Valid; missing, non-numeric, zero and negative capacity; bad course; exit codes through a separate process. `main` is one line, `System.exit(run(...))`, and the only approved coverage exclusion; `run` is fully covered. Scripted session covering AC 1 to 5 through text input, including replacing a learner's record, leaving the queue and a removed waiter |
 
 **Exit check:** run the jar by hand with the section 2 worked example.
 
