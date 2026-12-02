@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Blocks a commit unless the full gate passes on exactly the build inputs being committed.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# Maven builds the working tree, so it must match what is staged.
+inputs=(src pom.xml .mvn mvnw)
+dirty=$(git diff --name-only -- "${inputs[@]}"; git ls-files --others --exclude-standard -- "${inputs[@]}")
+if [ -n "$dirty" ]; then
+  printf 'Unstaged or untracked build inputs — commit blocked:\n%s\n' "$dirty" >&2
+  exit 1
+fi
+
+./mvnw -q -B clean verify || { echo "Build failed — commit blocked" >&2; exit 1; }
