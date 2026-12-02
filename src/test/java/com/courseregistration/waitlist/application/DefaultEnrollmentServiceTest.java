@@ -1,0 +1,157 @@
+package com.courseregistration.waitlist.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.courseregistration.waitlist.application.EnrollResult.Enrolled;
+import com.courseregistration.waitlist.application.EnrollResult.UnknownLearner;
+import com.courseregistration.waitlist.domain.CourseCode;
+import com.courseregistration.waitlist.domain.Learner;
+import com.courseregistration.waitlist.domain.LearnerId;
+import com.courseregistration.waitlist.domain.OfferingState;
+import com.courseregistration.waitlist.infrastructure.InMemoryLearnerDirectory;
+import com.courseregistration.waitlist.infrastructure.InMemoryOfferingStore;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+class DefaultEnrollmentServiceTest {
+
+    private static final CourseCode REQUIRED = new CourseCode("CS-101");
+    private static final LearnerId FIRST = new LearnerId("L10001");
+    private static final LearnerId SECOND = new LearnerId("L10002");
+    private static final LearnerId THIRD = new LearnerId("L10003");
+    private static final LearnerId FOURTH = new LearnerId("L10004");
+    private static final LearnerId UNKNOWN = new LearnerId("L99999");
+
+    private final InMemoryLearnerDirectory directory = new InMemoryLearnerDirectory();
+
+    @BeforeEach
+    void saveEligibleLearners() {
+        List.of(FIRST, SECOND, THIRD, FOURTH).forEach(this::makeEligible);
+    }
+
+    @Nested
+    class Construction {
+
+        private final OfferingStore store = new InMemoryOfferingStore(state(1, List.of(), List.of()));
+
+        @Test
+        void rejectsNullDirectory() {
+            assertThatNullPointerException().isThrownBy(() -> new DefaultEnrollmentService(null, store))
+                    .withMessage("directory");
+        }
+
+        @Test
+        void rejectsNullStore() {
+            assertThatNullPointerException().isThrownBy(() -> new DefaultEnrollmentService(directory, null))
+                    .withMessage("store");
+        }
+    }
+
+    @Nested
+    class Status {
+
+        @Test
+        void returnsTheStoredState() {
+            OfferingState stored = state(1, List.of(FIRST), List.of(SECOND));
+
+            assertThat(serviceWith(stored).status()).isEqualTo(stored);
+        }
+    }
+
+    @Nested
+    class EnrollWithOpenSeats {
+
+        @Test
+        void givesTheFirstSeat() {
+            EnrollmentService service = serviceWith(state(2, List.of(), List.of()));
+
+            assertThat(service.enroll(FIRST)).isEqualTo(new Enrolled());
+            assertThat(service.status()).isEqualTo(state(2, List.of(FIRST), List.of()));
+        }
+
+        @Test
+        void givesTheLastSeat() {
+            EnrollmentService service = serviceWith(state(2, List.of(FIRST), List.of()));
+
+            assertThat(service.enroll(SECOND)).isEqualTo(new Enrolled());
+            assertThat(service.status()).isEqualTo(state(2, List.of(FIRST, SECOND), List.of()));
+        }
+
+        @Test
+        void givesTheOnlySeat() {
+            EnrollmentService service = serviceWith(state(1, List.of(), List.of()));
+
+            assertThat(service.enroll(FIRST)).isEqualTo(new Enrolled());
+            assertThat(service.status()).isEqualTo(state(1, List.of(FIRST), List.of()));
+        }
+    }
+
+    @Nested
+    class EnrollUnknownLearner {
+
+        @Test
+        void isRejectedWithSeatsOpen() {
+            OfferingState before = state(2, List.of(FIRST), List.of());
+            EnrollmentService service = serviceWith(before);
+
+            assertThat(service.enroll(UNKNOWN)).isEqualTo(new UnknownLearner());
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void isRejectedWhenFull() {
+            OfferingState before = state(1, List.of(FIRST), List.of(SECOND));
+            EnrollmentService service = serviceWith(before);
+
+            assertThat(service.enroll(UNKNOWN)).isEqualTo(new UnknownLearner());
+            assertThat(service.status()).isEqualTo(before);
+        }
+    }
+
+    @Nested
+    class EnrollFailure {
+
+        private final OfferingState before = state(2, List.of(FIRST), List.of());
+        private final OfferingStore store = new InMemoryOfferingStore(before);
+
+        @Test
+        void rejectsNullLeavingStateUnchanged() {
+            EnrollmentService service = serviceUsing(directory, store);
+
+            assertThatNullPointerException().isThrownBy(() -> service.enroll(null)).withMessage("id");
+            assertThat(service.status()).isEqualTo(before);
+        }
+
+        @Test
+        void passesOnDirectoryFailureLeavingStateUnchanged() {
+            IllegalStateException failure = new IllegalStateException("directory unavailable");
+            EnrollmentService service = serviceUsing(id -> {
+                throw failure;
+            }, store);
+
+            assertThatThrownBy(() -> service.enroll(SECOND)).isSameAs(failure);
+            assertThat(service.status()).isEqualTo(before);
+        }
+    }
+
+    private void makeEligible(LearnerId id) {
+        directory.save(new Learner(id, Set.of(REQUIRED)));
+    }
+
+    private EnrollmentService serviceWith(OfferingState initial) {
+        return serviceUsing(directory, new InMemoryOfferingStore(initial));
+    }
+
+    private static EnrollmentService serviceUsing(LearnerDirectory learners, OfferingStore store) {
+        return new DefaultEnrollmentService(learners, store);
+    }
+
+    private static OfferingState state(int capacity, List<LearnerId> enrolled, List<LearnerId> waitlist) {
+        return new OfferingState(capacity, enrolled, waitlist);
+    }
+}
